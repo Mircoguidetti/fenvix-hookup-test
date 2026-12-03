@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A fenvix runner machine's job-side setup, on a GitHub-hosted job (block D probes P1-P3): detjs built from
 # fenvix-engine-cli 028dfbf, fenvix-run, and the bash wrapper, matcher and job-completed hook of fenvix-app
-# claude/hookup-build 6e7ed8f, as install.sh installs them. $FENVIX_HOME/bin goes first on the job's PATH through
+# claude/hookup-build 77e1ad9, as install.sh installs them. $FENVIX_HOME/bin goes first on the job's PATH through
 # GITHUB_PATH (on our machines: the runner's .env PATH; this session cannot register a self-hosted runner).
 set -euo pipefail
 FX="$HOME/fx"; OPT="$HOME/opt-fenvix/bin"
@@ -13,9 +13,9 @@ cp -R /tmp/engine/node/bin /tmp/engine/node/src /tmp/engine/node/package.json /t
 chmod 755 "$FX/detjs/bin/detjs.js"; ln -sfn "$FX/detjs/bin/detjs.js" "$FX/bin/detjs"
 install -m 755 /tmp/engine/runner/fenvix-run "$FX/bin/fenvix-run"
 git clone -q --filter=blob:none --no-checkout https://github.com/Mircoguidetti/fenvix-app.git /tmp/app
-git -C /tmp/app fetch -q origin 6e7ed8fa9fc1c0ba7aec627596088750cf8d2d3d
+git -C /tmp/app fetch -q origin 77e1ad95ce89f0b2cf4a7df2232275ab6f70e82f
 F=/tmp/app/infra/github-app/lib/runner/files
-git -C /tmp/app -c advice.detachedHead=false checkout -q 6e7ed8fa9fc1c0ba7aec627596088750cf8d2d3d -- infra/github-app/lib/runner/files
+git -C /tmp/app -c advice.detachedHead=false checkout -q 77e1ad95ce89f0b2cf4a7df2232275ab6f70e82f -- infra/github-app/lib/runner/files
 install -m 755 "$F/fenvix-bash" "$F/fenvix-step" "$F/fenvix-job-completed" "$OPT/"
 ln -sfn "$OPT/fenvix-bash" "$FX/bin/bash"
 echo "$FX/bin" >>"$GITHUB_PATH"
