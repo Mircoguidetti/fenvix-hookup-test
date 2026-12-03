@@ -1,0 +1,72 @@
+# Block D probes P1-P3: a GitHub-hosted Ubuntu 24.04 machine set up the way fenvix's install.sh sets up a runner
+# machine (fenvix-app claude/hookup-build at 6e7ed8f): detjs built from fenvix-engine-cli 028dfbf, fenvix-run, the bash wrapper
+# first on the runner's PATH ($FENVIX_HOME/bin/bash), the test-step list and the job-completed hook in the runner's
+# .env. Then actions/runner 2.329.0 (the version runner/bootstrap.sh pins) runs ONE ephemeral just-in-time runner
+# (JIT_<n> secret) that takes one job of probe-inner.yml. Manual only: this repository is public.
+name: probe-outer
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: how many runners (JIT_1..JIT_n)
+        required: true
+        default: "5"
+jobs:
+  runner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        if: matrix.n <= fromJSON(inputs.count)
+      - uses: actions/setup-node@v4
+        if: matrix.n <= fromJSON(inputs.count)
+        with:
+          node-version: 22
+      - name: engine (detjs, fenvix-run) at fenvix-engine-cli 028dfbf
+        if: matrix.n <= fromJSON(inputs.count)
+        run: |
+          git clone -q https://github.com/Mircoguidetti/fenvix-engine-cli.git /tmp/engine
+          git -C /tmp/engine -c advice.detachedHead=false checkout -q 028dfbf65a8e65f18731ec7e234d77cbc7e4e73f
+          (cd /tmp/engine && node node/scripts/build.js)
+          FX="$HOME/fx"; mkdir -p "$FX/bin" "$FX/detjs" "$FX/cache" "$HOME/opt-fenvix/bin" "$HOME/spool"
+          cp -R /tmp/engine/node/bin /tmp/engine/node/src /tmp/engine/node/package.json /tmp/engine/node/detjs.linux-x64.node "$FX/detjs/"
+          chmod 755 "$FX/detjs/bin/detjs.js"; ln -sfn "$FX/detjs/bin/detjs.js" "$FX/bin/detjs"
+          install -m 755 /tmp/engine/runner/fenvix-run "$FX/bin/fenvix-run"
+          # the wrapper, its matcher and the hook as built on fenvix-app claude/hookup-build (public), pinned
+          git clone -q --filter=blob:none --no-checkout https://github.com/Mircoguidetti/fenvix-app.git /tmp/app
+          git -C /tmp/app fetch -q origin 6e7ed8fa9fc1c0ba7aec627596088750cf8d2d3d 2>/dev/null || git -C /tmp/app fetch -q origin claude/hookup-build
+          git -C /tmp/app -c advice.detachedHead=false checkout -q 6e7ed8f -- infra/github-app/lib/runner/files
+          F=/tmp/app/infra/github-app/lib/runner/files
+          install -m 755 "$F/fenvix-bash" "$F/fenvix-step" "$F/fenvix-job-completed" "$HOME/opt-fenvix/bin/"
+          ln -sfn "$HOME/opt-fenvix/bin/fenvix-bash" "$FX/bin/bash"
+          "$FX/bin/detjs" --version
+          ls -l "$FX/bin"
+      - name: actions/runner 2.329.0, one just-in-time job
+        if: matrix.n <= fromJSON(inputs.count)
+        env:
+          JIT: ${{ secrets[format('JIT_{0}', matrix.n)] }}
+        run: |
+          FX="$HOME/fx"; R="$HOME/ar"; mkdir -p "$R"
+          curl -fsSL -o /tmp/ar.tgz https://github.com/actions/runner/releases/download/v2.329.0/actions-runner-linux-x64-2.329.0.tar.gz
+          echo "194f1e1e4bd02f80b7e9633fc546084d8d4e19f3928a324d512ea53430102e1d  /tmp/ar.tgz" | sha256sum -c -
+          tar -xzf /tmp/ar.tgz -C "$R"
+          P="$FX/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          {
+            echo "FENVIX_HOME=$FX"
+            echo "FENVIX_CACHE_ROOT=$FX/cache"
+            echo "PATH=$P"
+            echo "FENVIX_TEST_STEPS_B64=$(cat probe/steps.b64)"
+            echo "ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$HOME/opt-fenvix/bin/fenvix-job-completed"
+            echo "FENVIX_SPOOL=$HOME/spool"
+          } >"$R/.env"
+          sed 's/^FENVIX_TEST_STEPS_B64=.*/FENVIX_TEST_STEPS_B64=<list>/' "$R/.env"
+          cd "$R" && timeout 1800 env -i HOME="$HOME" USER="$USER" LANG=C.UTF-8 PATH="$P" ./run.sh --jitconfig "$JIT" || echo "runner exit $?"
+      - name: what the job-completed hook queued (the poster's input)
+        if: always() && matrix.n <= fromJSON(inputs.count)
+        run: |
+          for f in "$HOME"/spool/*.json; do [ -f "$f" ] && { echo "== $f"; python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=d.get("summary"); print(json.dumps({k:v for k,v in d.items() if k!="summary"})); print("summary:", s and json.dumps({k:s.get(k) for k in ("exit","tests","ran","failed","not_proven","provable_absent","test_runner","engine_version")}))' "$f"; }; done; true
+          grep -h "Worker\|shell\|bash" "$HOME"/ar/_diag/Worker_*.log 2>/dev/null | grep -i "fileName\|Which\|shell" | head -20 || true

@@ -1,0 +1,62 @@
+# Block D probes P1-P3 (fenvix-app claude/hookup-build, docs/REPORT-hookup-build.md): the same jobs on a fenvix-style
+# self-hosted runner (runs_on '["self-hosted","<label>"]', started by probe-outer.yml) and on GitHub-hosted
+# (runs_on '"ubuntu-24.04"') for comparison. Manual only: this repository is public.
+name: probe-inner
+on:
+  workflow_dispatch:
+    inputs:
+      runs_on:
+        description: JSON runs-on value
+        required: true
+jobs:
+  vitest-node22:
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Unit tests
+        run: npx vitest run
+  vitest-node20:
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: Unit tests
+        run: npx vitest run
+  nodetest-node23:
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 23
+      - name: Tests
+        run: node --test nt/sum.test.js
+  vitest-shell-bash:
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Unit tests
+        shell: bash
+        run: npx vitest run
+  vitest-shell-sh:
+    runs-on: ${{ fromJSON(inputs.runs_on) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Unit tests
+        shell: sh
+        run: npx vitest run
