@@ -1,0 +1,94 @@
+# Block D probes P1-P3 (fenvix-app claude/hookup-build, docs/REPORT-hookup-build.md): the jobs of probe-inner.yml on a
+# GitHub-hosted runner set up as a fenvix machine first (probe/machine.sh: engine, fenvix-run, the bash wrapper first
+# on PATH, the recorded test steps), then the job-completed hook. probe-inner.yml runs them plain for comparison.
+# Manual only: this repository is public.
+name: probe-wrapped
+on:
+  workflow_dispatch:
+jobs:
+  vitest-node22:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: fenvix machine
+        run: bash probe/machine.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Unit tests
+        run: npx vitest run
+      - name: job-completed hook (what the machine sends the App)
+        if: always()
+        run: |
+          "$HOME/opt-fenvix/bin/fenvix-job-completed"
+          for f in "$HOME"/spool/*.json; do [ -f "$f" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=d.pop("summary",None); print(json.dumps(d)); print("summary:", s and json.dumps({k:s.get(k) for k in ("exit","tests","ran","failed","not_proven","provable_absent","test_runner","engine_version")}))' "$f"; done; true
+  vitest-node20:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: fenvix machine
+        run: bash probe/machine.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: Unit tests
+        run: npx vitest run
+      - name: job-completed hook (what the machine sends the App)
+        if: always()
+        run: |
+          "$HOME/opt-fenvix/bin/fenvix-job-completed"
+          for f in "$HOME"/spool/*.json; do [ -f "$f" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=d.pop("summary",None); print(json.dumps(d)); print("summary:", s and json.dumps({k:s.get(k) for k in ("exit","tests","ran","failed","not_proven","provable_absent","test_runner","engine_version")}))' "$f"; done; true
+  nodetest-node23:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: fenvix machine
+        run: bash probe/machine.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 23
+      - name: Tests
+        run: node --test nt/sum.test.js
+      - name: job-completed hook (what the machine sends the App)
+        if: always()
+        run: |
+          "$HOME/opt-fenvix/bin/fenvix-job-completed"
+          for f in "$HOME"/spool/*.json; do [ -f "$f" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=d.pop("summary",None); print(json.dumps(d)); print("summary:", s and json.dumps({k:s.get(k) for k in ("exit","tests","ran","failed","not_proven","provable_absent","test_runner","engine_version")}))' "$f"; done; true
+  vitest-shell-bash:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: fenvix machine
+        run: bash probe/machine.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Unit tests
+        shell: bash
+        run: npx vitest run
+      - name: job-completed hook (what the machine sends the App)
+        if: always()
+        run: |
+          "$HOME/opt-fenvix/bin/fenvix-job-completed"
+          for f in "$HOME"/spool/*.json; do [ -f "$f" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=d.pop("summary",None); print(json.dumps(d)); print("summary:", s and json.dumps({k:s.get(k) for k in ("exit","tests","ran","failed","not_proven","provable_absent","test_runner","engine_version")}))' "$f"; done; true
+  vitest-shell-sh:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: fenvix machine
+        run: bash probe/machine.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Unit tests
+        shell: sh
+        run: npx vitest run
+      - name: job-completed hook (what the machine sends the App)
+        if: always()
+        run: |
+          "$HOME/opt-fenvix/bin/fenvix-job-completed"
+          for f in "$HOME"/spool/*.json; do [ -f "$f" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=d.pop("summary",None); print(json.dumps(d)); print("summary:", s and json.dumps({k:s.get(k) for k in ("exit","tests","ran","failed","not_proven","provable_absent","test_runner","engine_version")}))' "$f"; done; true
