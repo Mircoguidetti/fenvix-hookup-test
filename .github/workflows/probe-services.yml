@@ -1,0 +1,51 @@
+# Block D amendment 1, D3 (fenvix-app claude/hookup-build, docs/REPORT-hookup-build.md): the services signal on
+# GitHub-hosted runners set up as fenvix machines (probe/machine-signal.sh). A run counts only with baseline=present
+# and the expected cause. Manual only: this repository is public.
+name: probe-services
+on:
+  workflow_dispatch:
+jobs:
+  services-postgres:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: fenvix machine and the baseline
+        run: bash probe/machine-signal.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: node --test nt/sum.test.js
+  docker-run-redis:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: fenvix machine and the baseline
+        run: bash probe/machine-signal.sh
+      - name: Start Redis
+        run: docker run -d --name fx-redis redis:7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: node --test nt/sum.test.js
+  no-service:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: fenvix machine and the baseline
+        run: bash probe/machine-signal.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tests
+        run: node --test nt/sum.test.js
